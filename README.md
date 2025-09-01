@@ -3,6 +3,7 @@
 [![License](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](https://opensource.org/licenses/Apache-2.0)
 [![.NET](https://img.shields.io/badge/.NET-9.0%20%7C%20.NET%206.0-blue.svg)](https://dotnet.microsoft.com/download/dotnet/9.0)
 [![Q#](https://img.shields.io/badge/Q%23-Microsoft%20Quantum-blue.svg)](https://docs.microsoft.com/en-us/azure/quantum/)
+[![Python](https://img.shields.io/badge/Python-3.8%2B-blue.svg)](https://www.python.org/)
 [![Docker](https://img.shields.io/badge/Docker-Ready-blue.svg)](https://www.docker.com/)
 [![Kubernetes](https://img.shields.io/badge/Kubernetes-Ready-blue.svg)](https://kubernetes.io/)
 
@@ -32,7 +33,7 @@ QaaMS (Quantum-as-a-Microservice) is a microservice framework that provides REST
 - .NET 9.0 SDK
 - .NET 6.0 Runtime
 - Docker (optional)
-- Python 3.8+ (for load testing)
+- Python 3.8+ (for load testing and visualization)
 
 ### Installation
 
@@ -44,8 +45,12 @@ cd qaams
 # Build the solution
 dotnet build QaaMS.sln
 
+# Install Python dependencies for benchmarking
+cd benchmarks
+pip install -r requirements.txt
+
 # Run the API
-cd src/QaaMS.Api
+cd ../src/QaaMS.Api
 dotnet run
 ```
 
