@@ -1,0 +1,81 @@
+syntax = "proto3";
+
+option csharp_namespace = "QaaMS.Api.Protos";
+
+package quantum;
+
+// Quantum service definition
+service QuantumService {
+  // Grover's search algorithm
+  rpc RunGrover(GroverRequest) returns (QuantumResult);
+  
+  // QAOA (Quantum Approximate Optimization Algorithm)
+  rpc RunQaoa(QaoaRequest) returns (QuantumResult);
+  
+  // Quantum Random Number Generation
+  rpc RunRng(RngRequest) returns (QuantumResult);
+  
+  // Get algorithm schema
+  rpc GetGroverSchema(Empty) returns (AlgorithmSchema);
+  rpc GetQaoaSchema(Empty) returns (AlgorithmSchema);
+  rpc GetRngSchema(Empty) returns (AlgorithmSchema);
+}
+
+// Empty message for schema requests
+message Empty {}
+
+// Grover's algorithm request
+message GroverRequest {
+  int32 search_space = 1;
+  int32 target = 2;
+  string backend = 3;
+  int32 shots = 4;
+}
+
+// QAOA algorithm request
+message QaoaRequest {
+  int32 num_qubits = 1;
+  int32 num_layers = 2;
+  repeated int32 problem_instance = 3;
+  string backend = 4;
+  int32 shots = 5;
+}
+
+// Quantum RNG request
+message RngRequest {
+  int32 num_bits = 1;
+  string backend = 2;
+  int32 shots = 3;
+}
+
+// Quantum result response
+message QuantumResult {
+  string request_id = 1;
+  bool success = 2;
+  string error_message = 3;
+  string results_json = 4;
+  int64 execution_time_ms = 5;
+  string backend = 6;
+  int32 shots = 7;
+  string completed_at = 8;
+  map<string, string> metadata = 9;
+}
+
+// Algorithm schema response
+message AlgorithmSchema {
+  string algorithm_name = 1;
+  string description = 2;
+  repeated ParameterDefinition parameters = 3;
+  repeated string supported_backends = 4;
+}
+
+// Parameter definition
+message ParameterDefinition {
+  string name = 1;
+  string type = 2;
+  bool required = 3;
+  string description = 4;
+  string default_value = 5;
+  string min_value = 6;
+  string max_value = 7;
+}
