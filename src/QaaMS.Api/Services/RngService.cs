@@ -5,13 +5,13 @@ using QaaMS.Core.Models;
 namespace QaaMS.Api.Services;
 
 /// <summary>
-/// Service for quantum random number generation
+/// Service for executing quantum random number generation
 /// </summary>
 public class RngService : IQuantumService
 {
     private readonly IQuantumBackend _backend;
     
-    public string AlgorithmName => "QRNG";
+    public string AlgorithmName => "RNG";
     
     public RngService(IQuantumBackend backend)
     {
@@ -29,13 +29,12 @@ public class RngService : IQuantumService
                 RequestId = request.RequestId,
                 Success = false,
                 ErrorMessage = string.Join("; ", validation.Errors),
-                Backend = _backend.Name,
                 Shots = request.Shots
             };
         }
         
-        // Execute on backend
-        return await _backend.ExecuteAsync(request);
+        // Execute on backend using new method
+        return await _backend.ExecuteRNGAsync(request);
     }
     
     public ValidationResult ValidateRequest(QuantumRequest request)
@@ -46,11 +45,6 @@ public class RngService : IQuantumService
             request.AlgorithmType.ToLower() != "rng")
         {
             result.Errors.Add("Algorithm type must be 'rng'");
-        }
-        
-        if (!_backend.SupportsAlgorithm("rng"))
-        {
-            result.Errors.Add("Backend does not support QRNG algorithm");
         }
         
         // Validate parameters
@@ -79,10 +73,6 @@ public class RngService : IQuantumService
         {
             result.Errors.Add("Shots must be positive");
         }
-        else if (request.Shots > 10000)
-        {
-            result.Warnings.Add("Large number of shots may take significant time");
-        }
         
         result.IsValid = result.Errors.Count == 0;
         return result;
@@ -93,7 +83,7 @@ public class RngService : IQuantumService
         return new AlgorithmSchema
         {
             AlgorithmName = AlgorithmName,
-            Description = "Quantum Random Number Generation using quantum superposition and measurement",
+            Description = "Quantum random number generation using quantum superposition",
             Parameters = new List<ParameterDefinition>
             {
                 new()
@@ -101,13 +91,12 @@ public class RngService : IQuantumService
                     Name = "numBits",
                     Type = "integer",
                     Required = true,
-                    Description = "Number of bits per random number",
+                    Description = "Number of bits for random number generation",
                     MinValue = 1,
-                    MaxValue = 64,
-                    DefaultValue = 32
+                    MaxValue = 64
                 }
             },
-            SupportedBackends = new List<string> { "QSharpSimulator", "AzureQuantum", "Qiskit" }
+            SupportedBackends = new List<string> { "QSharpSimulator" }
         };
     }
 }

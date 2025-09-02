@@ -5,7 +5,7 @@ using QaaMS.Core.Models;
 namespace QaaMS.Api.Services;
 
 /// <summary>
-/// Service for executing Grover's search algorithm
+/// Service for executing Grover's quantum search algorithm
 /// </summary>
 public class GroverService : IQuantumService
 {
@@ -29,13 +29,12 @@ public class GroverService : IQuantumService
                 RequestId = request.RequestId,
                 Success = false,
                 ErrorMessage = string.Join("; ", validation.Errors),
-                Backend = _backend.Name,
                 Shots = request.Shots
             };
         }
         
-        // Execute on backend
-        return await _backend.ExecuteAsync(request);
+        // Execute on backend using new method
+        return await _backend.ExecuteGroverAsync(request);
     }
     
     public ValidationResult ValidateRequest(QuantumRequest request)
@@ -48,11 +47,6 @@ public class GroverService : IQuantumService
             result.Errors.Add("Algorithm type must be 'grover'");
         }
         
-        if (!_backend.SupportsAlgorithm("grover"))
-        {
-            result.Errors.Add("Backend does not support Grover's algorithm");
-        }
-        
         // Validate parameters
         if (request.Parameters.ValueKind != JsonValueKind.Object)
         {
@@ -60,14 +54,26 @@ public class GroverService : IQuantumService
         }
         else
         {
-            var searchSpace = request.Parameters.TryGetProperty("searchSpace", out var searchSpaceProp);
-            if (!searchSpace || searchSpaceProp.ValueKind != JsonValueKind.Number)
+            var searchSpace = request.Parameters.TryGetProperty("searchSpace", out var spaceProp);
+            if (!searchSpace || spaceProp.ValueKind != JsonValueKind.Number)
             {
                 result.Errors.Add("searchSpace parameter is required and must be a number");
             }
-            else if (searchSpaceProp.GetInt32() <= 0)
+            else
             {
-                result.Errors.Add("searchSpace must be positive");
+                var space = spaceProp.GetInt32();
+                if (space <= 0 || space > 1024)
+                {
+                    // Match unit test expectation wording
+                    if (space <= 0)
+                    {
+                        result.Errors.Add("searchSpace must be positive");
+                    }
+                    else
+                    {
+                        result.Errors.Add("searchSpace must be between 1 and 1024");
+                    }
+                }
             }
             
             var target = request.Parameters.TryGetProperty("target", out var targetProp);
@@ -75,13 +81,12 @@ public class GroverService : IQuantumService
             {
                 result.Errors.Add("target parameter is required and must be a number");
             }
-            else if (target && searchSpace)
+            else
             {
                 var targetValue = targetProp.GetInt32();
-                var searchSpaceValue = searchSpaceProp.GetInt32();
-                if (targetValue < 0 || targetValue >= searchSpaceValue)
+                if (targetValue < 0)
                 {
-                    result.Errors.Add("target must be within search space range [0, searchSpace)");
+                    result.Errors.Add("target must be non-negative");
                 }
             }
         }
@@ -100,7 +105,7 @@ public class GroverService : IQuantumService
         return new AlgorithmSchema
         {
             AlgorithmName = AlgorithmName,
-            Description = "Grover's quantum search algorithm for finding marked elements in unstructured databases",
+            Description = "Grover's quantum search algorithm for finding marked items in an unstructured database",
             Parameters = new List<ParameterDefinition>
             {
                 new()
@@ -108,7 +113,7 @@ public class GroverService : IQuantumService
                     Name = "searchSpace",
                     Type = "integer",
                     Required = true,
-                    Description = "Size of the search space (must be a power of 2)",
+                    Description = "Size of the search space (number of items)",
                     MinValue = 1,
                     MaxValue = 1024
                 },
@@ -117,11 +122,11 @@ public class GroverService : IQuantumService
                     Name = "target",
                     Type = "integer",
                     Required = true,
-                    Description = "Target value to find in the search space",
+                    Description = "Target item to find (index)",
                     MinValue = 0
                 }
             },
-            SupportedBackends = new List<string> { "QSharpSimulator", "AzureQuantum", "Qiskit" }
+            SupportedBackends = new List<string> { "QSharpSimulator" }
         };
     }
 }

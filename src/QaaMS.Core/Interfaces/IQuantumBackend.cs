@@ -8,39 +8,31 @@ namespace QaaMS.Core.Interfaces;
 public interface IQuantumBackend
 {
     /// <summary>
-    /// Name of the backend
-    /// </summary>
-    string Name { get; }
-    
-    /// <summary>
-    /// Whether the backend is available
-    /// </summary>
-    bool IsAvailable { get; }
-    
-    /// <summary>
-    /// Maximum number of concurrent jobs supported
-    /// </summary>
-    int MaxConcurrentJobs { get; }
-    
-    /// <summary>
-    /// Execute a quantum algorithm
+    /// Execute Grover's quantum search algorithm
     /// </summary>
     /// <param name="request">The quantum request</param>
     /// <returns>The quantum result</returns>
-    Task<QuantumResult> ExecuteAsync(QuantumRequest request);
+    Task<QuantumResult> ExecuteGroverAsync(QuantumRequest request);
     
     /// <summary>
-    /// Check if the backend supports a specific algorithm
+    /// Execute QAOA quantum optimization algorithm
     /// </summary>
-    /// <param name="algorithmType">Algorithm type to check</param>
-    /// <returns>True if supported</returns>
-    bool SupportsAlgorithm(string algorithmType);
+    /// <param name="request">The quantum request</param>
+    /// <returns>The quantum result</returns>
+    Task<QuantumResult> ExecuteQAOAAsync(QuantumRequest request);
     
     /// <summary>
-    /// Get backend status and health information
+    /// Execute quantum random number generation
     /// </summary>
-    /// <returns>Status information</returns>
-    Task<BackendStatus> GetStatusAsync();
+    /// <param name="request">The quantum request</param>
+    /// <returns>The quantum result</returns>
+    Task<QuantumResult> ExecuteRNGAsync(QuantumRequest request);
+    
+    /// <summary>
+    /// Get current number of jobs
+    /// </summary>
+    /// <returns>Current job count</returns>
+    int GetCurrentJobs();
 }
 
 /// <summary>

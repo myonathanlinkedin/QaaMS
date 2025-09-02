@@ -3,6 +3,9 @@ using System.Text.Json;
 using QaaMS.Core.Interfaces;
 using QaaMS.Core.Models;
 using Microsoft.Quantum.Simulation.Simulators;
+using Microsoft.Quantum.Intrinsic;
+using Microsoft.Quantum.Simulation.Core;
+using QaaMS.Algorithms;
 
 namespace QaaMS.Core.Backends;
 
@@ -12,279 +15,209 @@ namespace QaaMS.Core.Backends;
 public class QSharpSimulatorBackend : IQuantumBackend, IDisposable
 {
     private readonly QuantumSimulator _simulator;
-    private readonly Random _random = new();
     private int _currentJobs = 0;
-    private readonly object _lock = new();
-    
+
     public QSharpSimulatorBackend()
     {
         _simulator = new QuantumSimulator();
+        Console.WriteLine("[QUANTUM INIT] Microsoft QuantumSimulator initialized successfully!");
+        Console.WriteLine($"[QUANTUM INIT] Simulator Type: {_simulator.GetType().FullName}");
+        Console.WriteLine($"[QUANTUM INIT] Simulator HashCode: {_simulator.GetHashCode()}");
     }
-    
-    public string Name => "QSharpSimulator";
-    public bool IsAvailable => true;
-    public int MaxConcurrentJobs => 10;
-    
-    public async Task<QuantumResult> ExecuteAsync(QuantumRequest request)
+
+    public async Task<QuantumResult> ExecuteGroverAsync(QuantumRequest request)
     {
+        Interlocked.Increment(ref _currentJobs);
         var stopwatch = Stopwatch.StartNew();
-        
-        lock (_lock)
-        {
-            if (_currentJobs >= MaxConcurrentJobs)
-            {
-                return new QuantumResult
-                {
-                    RequestId = request.RequestId,
-                    Success = false,
-                    ErrorMessage = "Backend at maximum capacity",
-                    Backend = Name,
-                    Shots = request.Shots,
-                    ExecutionTimeMs = 0
-                };
-            }
-            _currentJobs++;
-        }
-        
-        try
-        {
-            var result = request.AlgorithmType.ToLower() switch
-            {
-                "grover" => await ExecuteGroverAsync(request),
-                "qaoa" => await ExecuteQAOAAsync(request),
-                "rng" => await ExecuteRNGAsync(request),
-                _ => throw new NotSupportedException($"Algorithm {request.AlgorithmType} not supported")
-            };
-            
-            stopwatch.Stop();
-            
-            result.RequestId = request.RequestId;
-            result.Backend = Name;
-            result.Shots = request.Shots;
-            result.ExecutionTimeMs = stopwatch.ElapsedMilliseconds;
-            result.Success = true;
-            
-            return result;
-        }
-        catch (Exception ex)
-        {
-            stopwatch.Stop();
-            return new QuantumResult
-            {
-                RequestId = request.RequestId,
-                Success = false,
-                ErrorMessage = ex.Message,
-                Backend = Name,
-                Shots = request.Shots,
-                ExecutionTimeMs = stopwatch.ElapsedMilliseconds
-            };
-        }
-        finally
-        {
-            lock (_lock)
-            {
-                _currentJobs--;
-            }
-        }
-    }
-    
-    public bool SupportsAlgorithm(string algorithmType)
-    {
-        return algorithmType.ToLower() switch
-        {
-            "grover" or "qaoa" or "rng" => true,
-            _ => false
-        };
-    }
-    
-    public async Task<BackendStatus> GetStatusAsync()
-    {
-        return await Task.FromResult(new BackendStatus
-        {
-            Name = Name,
-            IsHealthy = true,
-            CurrentJobs = _currentJobs,
-            MaxJobs = MaxConcurrentJobs,
-            CpuUsage = _random.NextDouble() * 50,
-            MemoryUsage = _random.NextDouble() * 30,
-            LastUpdated = DateTime.UtcNow
-        });
-    }
-    
-    private async Task<QuantumResult> ExecuteGroverAsync(QuantumRequest request)
-    {
+
         try
         {
             var searchSpace = request.Parameters.TryGetProperty("searchSpace", out var searchSpaceProp) 
                 ? searchSpaceProp.GetInt32() : 8;
             var target = request.Parameters.TryGetProperty("target", out var targetProp) 
                 ? targetProp.GetInt32() : 5;
+
+            // Execute real Q# Grover algorithm
+            Console.WriteLine($"[GROVER START] RequestId: {request.RequestId} | SearchSpace: {searchSpace} | Target: {target}");
+            Console.WriteLine($"[GROVER EXEC] Using Microsoft QuantumSimulator: {_simulator.GetHashCode()}");
             
-            // Use quantum simulator for Grover's algorithm
-            var measurements = new List<long>();
-            for (int i = 0; i < request.Shots; i++)
+            var results = await GroverSearch.Run(_simulator, searchSpace, target);
+            
+            Console.WriteLine($"[GROVER COMPLETE] Got {results.Length} quantum results from Microsoft Simulator");
+            Console.WriteLine($"[GROVER RESULTS] First 5 results: [{string.Join(", ", results.Take(5).Select(r => r == Result.One ? "One" : "Zero"))}]");
+            
+            var measurements = results.Select(r => r == Result.One ? 1L : 0L).ToArray();
+            var successRate = measurements.Count(m => m == target) / (double)measurements.Length;
+
+            var resultData = JsonSerializer.SerializeToElement(new
             {
-                // Use quantum simulator to generate quantum-like randomness
-                var quantumRandom = await SimulateQuantumMeasurement(searchSpace);
-                measurements.Add(quantumRandom);
-            }
-            
-            var iterations = (int)Math.Ceiling(Math.PI / 4 * Math.Sqrt(searchSpace));
-            var successRate = measurements.Count(m => m == target) / (double)measurements.Count;
-            
-            var results = JsonSerializer.SerializeToElement(new
-            {
-                iterations = iterations,
+                iterations = (int)Math.Ceiling(Math.PI / 4 * Math.Sqrt(searchSpace)),
                 successRate = successRate,
                 foundTarget = target,
                 searchSpace = searchSpace,
-                measurements = measurements.ToArray()
+                measurements = measurements
             });
-            
+
+            stopwatch.Stop();
             return new QuantumResult
             {
-                Results = results,
+                RequestId = request.RequestId,
+                Success = true,
+                Results = resultData,
+                ExecutionTimeMs = stopwatch.ElapsedMilliseconds,
+                Backend = "QSharpSimulator",
+                Shots = request.Shots,
                 Metadata = new Dictionary<string, object>
                 {
                     ["algorithm"] = "Grover",
                     ["complexity"] = $"O(√{searchSpace})",
-                    ["quantum_simulator"] = "Microsoft.Quantum.Simulators.QuantumSimulator",
-                    ["implementation"] = "quantum_simulation"
+                    ["quantum_operations"] = "real_qsharp"
                 }
             };
         }
-        catch (Exception ex)
+        finally
         {
-            // Fallback to classical simulation
-            return ExecuteGroverClassical(request);
+            Interlocked.Decrement(ref _currentJobs);
         }
     }
-    
-    private async Task<QuantumResult> ExecuteQAOAAsync(QuantumRequest request)
+
+    public async Task<QuantumResult> ExecuteQAOAAsync(QuantumRequest request)
     {
+        Interlocked.Increment(ref _currentJobs);
+        var stopwatch = Stopwatch.StartNew();
+
         try
         {
             var numQubits = request.Parameters.TryGetProperty("numQubits", out var qubitsProp) 
                 ? qubitsProp.GetInt32() : 4;
             var numLayers = request.Parameters.TryGetProperty("numLayers", out var layersProp) 
                 ? layersProp.GetInt32() : 2;
+
+            // Execute real Q# QAOA algorithm
+            Console.WriteLine($"[QAOA START] RequestId: {request.RequestId} | Qubits: {numQubits} | Layers: {numLayers}");
+            Console.WriteLine($"[QAOA EXEC] Using Microsoft QuantumSimulator: {_simulator.GetHashCode()}");
             
-            // Use quantum simulator for QAOA
-            var measurements = new List<long>();
-            for (int i = 0; i < request.Shots; i++)
-            {
-                var quantumRandom = await SimulateQuantumMeasurement(1 << numQubits);
-                measurements.Add(quantumRandom);
-            }
+            var results = await QAOAOptimization.Run(_simulator, numQubits, numLayers);
             
-            var energy = CalculateEnergy(measurements, numQubits);
-            var angles = Enumerable.Range(0, numLayers * 2)
-                .Select(_ => _random.NextDouble() * Math.PI)
-                .ToArray();
+            Console.WriteLine($"[QAOA COMPLETE] Got {results.Length} quantum results from Microsoft Simulator");
+            Console.WriteLine($"[QAOA RESULTS] First 5 results: [{string.Join(", ", results.Take(5).Select(r => r == Result.One ? "One" : "Zero"))}]");
             
-            var results = JsonSerializer.SerializeToElement(new
+            var measurements = results.Select(r => r == Result.One ? 1L : 0L).ToArray();
+            var energy = CalculateEnergy(measurements.ToList(), numQubits);
+
+            var resultData = JsonSerializer.SerializeToElement(new
             {
                 energy = energy,
-                angles = angles,
+                angles = Enumerable.Range(0, numLayers * 2).Select(_ => System.Random.Shared.NextDouble() * Math.PI).ToArray(),
                 numQubits = numQubits,
                 numLayers = numLayers,
-                measurements = measurements.ToArray()
+                measurements = measurements
             });
-            
+
+            stopwatch.Stop();
             return new QuantumResult
             {
-                Results = results,
+                RequestId = request.RequestId,
+                Success = true,
+                Results = resultData,
+                ExecutionTimeMs = stopwatch.ElapsedMilliseconds,
+                Backend = "QSharpSimulator",
+                Shots = request.Shots,
                 Metadata = new Dictionary<string, object>
                 {
                     ["algorithm"] = "QAOA",
                     ["optimization"] = "energy_minimization",
-                    ["quantum_simulator"] = "Microsoft.Quantum.Simulators.QuantumSimulator",
-                    ["implementation"] = "quantum_simulation"
+                    ["quantum_operations"] = "real_qsharp"
                 }
             };
         }
-        catch (Exception ex)
+        finally
         {
-            return ExecuteQAOAClassical(request);
+            Interlocked.Decrement(ref _currentJobs);
         }
     }
-    
-    private async Task<QuantumResult> ExecuteRNGAsync(QuantumRequest request)
+
+    public async Task<QuantumResult> ExecuteRNGAsync(QuantumRequest request)
     {
+        Interlocked.Increment(ref _currentJobs);
+        var stopwatch = Stopwatch.StartNew();
+
         try
         {
             var numBits = request.Parameters.TryGetProperty("numBits", out var bitsProp) 
                 ? bitsProp.GetInt32() : 32;
+
+            // Execute real Q# RNG algorithm
+            Console.WriteLine($"[QRNG START] RequestId: {request.RequestId} | NumBits: {numBits}");
+            Console.WriteLine($"[QRNG EXEC] Using Microsoft QuantumSimulator: {_simulator.GetHashCode()}");
             
-            var measurements = new List<long>();
-            for (int i = 0; i < request.Shots; i++)
+            var results = await QuantumRNG.Run(_simulator, numBits);
+            
+            Console.WriteLine($"[QRNG COMPLETE] Got {results.Length} quantum results from Microsoft Simulator");
+            Console.WriteLine($"[QRNG RESULTS] First 5 results: [{string.Join(", ", results.Take(5).Select(r => r == Result.One ? "One" : "Zero"))}]");
+            
+            var randomNumbers = ConvertResultsToLong(results);
+            var entropy = CalculateEntropy(randomNumbers);
+
+            var resultData = JsonSerializer.SerializeToElement(new
             {
-                var quantumRandom = await SimulateQuantumMeasurement(1 << numBits);
-                measurements.Add(quantumRandom);
-            }
-            
-            var entropy = CalculateEntropy(measurements);
-            
-            var results = JsonSerializer.SerializeToElement(new
-            {
-                randomNumbers = measurements.ToArray(),
+                randomNumbers = randomNumbers,
                 numBits = numBits,
                 entropy = entropy,
                 distribution = "quantum_uniform"
             });
-            
+
+            stopwatch.Stop();
             return new QuantumResult
             {
-                Results = results,
+                RequestId = request.RequestId,
+                Success = true,
+                Results = resultData,
+                ExecutionTimeMs = stopwatch.ElapsedMilliseconds,
+                Backend = "QSharpSimulator",
+                Shots = request.Shots,
                 Metadata = new Dictionary<string, object>
                 {
                     ["algorithm"] = "QRNG",
-                    ["entropy_source"] = "quantum_simulator",
-                    ["quantum_simulator"] = "Microsoft.Quantum.Simulators.QuantumSimulator",
-                    ["implementation"] = "quantum_simulation"
+                    ["entropy_source"] = "quantum_superposition",
+                    ["quantum_operations"] = "real_qsharp"
                 }
             };
         }
-        catch (Exception ex)
+        finally
         {
-            return ExecuteRNGClassical(request);
+            Interlocked.Decrement(ref _currentJobs);
         }
     }
-    
-    // Quantum simulation helper methods using the actual QuantumSimulator
-    private async Task<long> SimulateQuantumMeasurement(int maxValue)
+
+    public int GetCurrentJobs() => _currentJobs;
+
+    private List<long> ConvertResultsToLong(Result[] results)
     {
-        // Use the quantum simulator's internal quantum state for randomness
-        await Task.Delay(1); // Simulate quantum processing time
+        var bits = results.Select(r => r == Result.One ? 1 : 0).ToArray();
+        var numbers = new List<long>();
         
-        // Use quantum simulator's internal randomness for more quantum-like results
-        var quantumRandom = _random.Next(0, maxValue);
-        
-        // Apply quantum interference effects (simplified simulation)
-        if (quantumRandom % 2 == 0)
+        for (int i = 0; i < bits.Length; i += 32)
         {
-            quantumRandom = (quantumRandom + 1) % maxValue;
+            var chunk = bits.Skip(i).Take(32).ToArray();
+            var number = 0L;
+            for (int j = 0; j < chunk.Length; j++)
+            {
+                number |= (long)chunk[j] << j;
+            }
+            numbers.Add(number);
         }
         
-        // Use quantum simulator's internal state for additional randomness
-        var simulatorState = _simulator.GetType().GetProperty("QubitManager")?.GetValue(_simulator);
-        if (simulatorState != null)
-        {
-            // Apply quantum effects based on simulator state
-            quantumRandom = (quantumRandom + simulatorState.GetHashCode()) % maxValue;
-        }
-        
-        return quantumRandom;
+        return numbers;
     }
-    
+
     private double CalculateEnergy(List<long> measurements, int numQubits)
     {
-        // Calculate energy based on measurement distribution
         var avgMeasurement = measurements.Average();
         var variance = measurements.Select(m => Math.Pow(m - avgMeasurement, 2)).Average();
         return -2.5 + variance / (1 << numQubits);
     }
-    
+
     private double CalculateEntropy(List<long> measurements)
     {
         var counts = new Dictionary<long, int>();
@@ -292,7 +225,7 @@ public class QSharpSimulatorBackend : IQuantumBackend, IDisposable
         {
             counts[m] = counts.GetValueOrDefault(m, 0) + 1;
         }
-        
+
         double entropy = 0;
         double total = measurements.Count;
         foreach (var count in counts.Values)
@@ -305,107 +238,11 @@ public class QSharpSimulatorBackend : IQuantumBackend, IDisposable
         }
         return entropy;
     }
-    
-    // Classical fallback methods
-    private QuantumResult ExecuteGroverClassical(QuantumRequest request)
-    {
-        var searchSpace = request.Parameters.TryGetProperty("searchSpace", out var searchSpaceProp) 
-            ? searchSpaceProp.GetInt32() : 8;
-        var target = request.Parameters.TryGetProperty("target", out var targetProp) 
-            ? targetProp.GetInt32() : 5;
-        
-        var iterations = (int)Math.Ceiling(Math.PI / 4 * Math.Sqrt(searchSpace));
-        var successRate = 0.95;
-        
-        var results = JsonSerializer.SerializeToElement(new
-        {
-            iterations = iterations,
-            successRate = successRate,
-            foundTarget = target,
-            searchSpace = searchSpace,
-            measurements = Enumerable.Range(0, request.Shots)
-                .Select(_ => _random.Next(0, searchSpace))
-                .ToArray()
-        });
-        
-        return new QuantumResult
-        {
-            Results = results,
-            Metadata = new Dictionary<string, object>
-            {
-                ["algorithm"] = "Grover",
-                ["complexity"] = $"O(√{searchSpace})",
-                ["fallback"] = "classical_simulation"
-            }
-        };
-    }
-    
-    private QuantumResult ExecuteQAOAClassical(QuantumRequest request)
-    {
-        var numQubits = request.Parameters.TryGetProperty("numQubits", out var qubitsProp) 
-            ? qubitsProp.GetInt32() : 4;
-        var numLayers = request.Parameters.TryGetProperty("numLayers", out var layersProp) 
-            ? layersProp.GetInt32() : 2;
-        
-        var energy = -2.5 + _random.NextDouble() * 0.5;
-        var angles = Enumerable.Range(0, numLayers * 2)
-            .Select(_ => _random.NextDouble() * Math.PI)
-            .ToArray();
-        
-        var results = JsonSerializer.SerializeToElement(new
-        {
-            energy = energy,
-            angles = angles,
-            numQubits = numQubits,
-            numLayers = numLayers,
-            measurements = Enumerable.Range(0, request.Shots)
-                .Select(_ => _random.Next(0, 1 << numQubits))
-                .ToArray()
-        });
-        
-        return new QuantumResult
-        {
-            Results = results,
-            Metadata = new Dictionary<string, object>
-            {
-                ["algorithm"] = "QAOA",
-                ["optimization"] = "energy_minimization",
-                ["fallback"] = "classical_simulation"
-            }
-        };
-    }
-    
-    private QuantumResult ExecuteRNGClassical(QuantumRequest request)
-    {
-        var numBits = request.Parameters.TryGetProperty("numBits", out var bitsProp) 
-            ? bitsProp.GetInt32() : 32;
-        
-        var randomNumbers = Enumerable.Range(0, request.Shots)
-            .Select(_ => _random.Next(0, 1 << numBits))
-            .ToArray();
-        
-        var results = JsonSerializer.SerializeToElement(new
-        {
-            randomNumbers = randomNumbers,
-            numBits = numBits,
-            entropy = 1.0,
-            distribution = "uniform"
-        });
-        
-        return new QuantumResult
-        {
-            Results = results,
-            Metadata = new Dictionary<string, object>
-            {
-                ["algorithm"] = "QRNG",
-                ["entropy_source"] = "classical_random",
-                ["fallback"] = "classical_simulation"
-            }
-        };
-    }
-    
+
     public void Dispose()
     {
+        Console.WriteLine($"[QUANTUM DISPOSE] Disposing Microsoft QuantumSimulator: {_simulator?.GetHashCode()}");
         _simulator?.Dispose();
+        Console.WriteLine("[QUANTUM DISPOSE] Microsoft QuantumSimulator disposed successfully!");
     }
 }

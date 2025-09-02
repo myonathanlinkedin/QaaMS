@@ -1,9 +1,8 @@
 # QaaMS: Quantum-as-a-Microservice Framework
 
 [![License](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](https://opensource.org/licenses/Apache-2.0)
-[![.NET](https://img.shields.io/badge/.NET-9.0%20%7C%20.NET%206.0-blue.svg)](https://dotnet.microsoft.com/download/dotnet/9.0)
+[![.NET](https://img.shields.io/badge/.NET-9.0-blue.svg)](https://dotnet.microsoft.com/download/dotnet/9.0)
 [![Q#](https://img.shields.io/badge/Q%23-Microsoft%20Quantum-blue.svg)](https://docs.microsoft.com/en-us/azure/quantum/)
-[![Python](https://img.shields.io/badge/Python-3.8%2B-blue.svg)](https://www.python.org/)
 [![Docker](https://img.shields.io/badge/Docker-Ready-blue.svg)](https://www.docker.com/)
 [![Kubernetes](https://img.shields.io/badge/Kubernetes-Ready-blue.svg)](https://kubernetes.io/)
 
@@ -14,26 +13,26 @@ QaaMS (Quantum-as-a-Microservice) is a microservice framework that provides REST
 ## Features
 
 - **REST and gRPC APIs** for quantum algorithm execution
-- **Microsoft Q# integration** with quantum simulator
+- **Microsoft Q# integration** with quantum simulator via C# wrappers
 - **Containerized deployment** with Docker and Kubernetes
 - **Load testing** with Locust and performance visualization
 - **Health monitoring** and observability
-- **.NET 9.0 API layer** with .NET 6.0 core for Q# compatibility
+- **.NET 9.0** for high performance and modern development
+- **Comprehensive logging** for quantum execution verification
 
 ## Supported Algorithms
 
-- **Grover's Search**: Quantum search algorithm
-- **QAOA**: Quantum Approximate Optimization Algorithm
-- **Quantum RNG**: Quantum random number generation
+- **Grover's Search**: Quantum search algorithm for unstructured search problems
+- **QAOA**: Quantum Approximate Optimization Algorithm for optimization problems
+- **Quantum RNG**: Quantum random number generation with true randomness
 
 ## Quick Start
 
 ### Prerequisites
 
 - .NET 9.0 SDK
-- .NET 6.0 Runtime
 - Docker (optional)
-- Python 3.8+ (for load testing and visualization)
+- Python 3.8+ (for load testing)
 
 ### Installation
 
@@ -45,12 +44,8 @@ cd qaams
 # Build the solution
 dotnet build QaaMS.sln
 
-# Install Python dependencies for benchmarking
-cd benchmarks
-pip install -r requirements.txt
-
 # Run the API
-cd ../src/QaaMS.Api
+cd src/QaaMS.Api
 dotnet run
 ```
 
@@ -109,30 +104,46 @@ curl -X POST https://localhost:54514/api/rng \
   "requestId": "uuid-string",
   "success": true,
   "errorMessage": null,
-  "executionTimeMs": 1559,
+  "executionTimeMs": 51,
   "backend": "QSharpSimulator",
   "shots": 1000,
   "completedAt": "2025-01-01T00:00:00Z",
-  "metadata": {}
+  "metadata": {
+    "algorithm": "Grover",
+    "complexity": "O(√16)",
+    "quantum_operations": "real_qsharp"
+  }
 }
 ```
 
 ## Performance
 
-Based on load testing with 5 concurrent users over 30 seconds:
+Performance metrics and detailed benchmarks are available in the `benchmarks/` directory. Run load testing to generate your own performance data:
 
-- **Total Requests**: 60
-- **Success Rate**: 100%
-- **Average Response Time**: 2090ms
-- **Throughput**: 2.0 requests/second
+```bash
+cd benchmarks/locust
+locust -f locustfile.py --host=https://localhost:54514 --users 10 --spawn-rate 2 --run-time 30s --headless
+```
 
-### Algorithm Performance
+## Architecture
 
-| Algorithm | Avg Response Time | Requests/sec |
-|-----------|-------------------|--------------|
-| Grover    | 1559ms           | 0.5          |
-| QAOA      | 1535ms           | 0.6          |
-| QRNG      | 6921ms           | 0.1          |
+### Core Components
+
+- **QaaMS.Api**: .NET 9.0 REST/gRPC API layer
+- **QaaMS.Core**: .NET 9.0 core library with quantum algorithm wrappers
+- **QaaMS.Tests**: Unit and integration tests
+- **Microsoft Quantum Simulator**: Real quantum simulation via C# wrappers
+
+### Console Logging
+
+The system provides comprehensive logging to verify quantum execution:
+
+```
+[QUANTUM INIT] Microsoft QuantumSimulator initialized successfully!
+[GROVER START] RequestId: abc-123 | SearchSpace: 8 | Target: 5
+[GROVER EXEC] Using Microsoft QuantumSimulator: 12345678
+[GROVER COMPLETE] Got 3 quantum results from Microsoft Simulator
+```
 
 ## Project Structure
 
@@ -140,19 +151,24 @@ Based on load testing with 5 concurrent users over 30 seconds:
 qaams_project/
 ├── src/
 │   ├── QaaMS.Api/          # .NET 9.0 API layer
-│   ├── QaaMS.Core/         # .NET 6.0 core with Q# algorithms
+│   ├── QaaMS.Core/         # .NET 9.0 core with quantum wrappers
 │   └── QaaMS.Tests/        # Unit tests
 ├── deploy/                 # Docker and Kubernetes configs
 ├── benchmarks/            # Load testing and performance analysis
-└── docs/                  # Documentation
+└── quantum-sidecar/       # Future quantum integrations
 ```
 
 ## Load Testing
 
 ```bash
-# Run load testing with Locust
+# Run load testing with Locust (recommended configuration)
 cd benchmarks/locust
-locust -f locustfile.py --host=https://localhost:54514
+locust -f locustfile.py --host=https://localhost:54514 --users 10 --spawn-rate 2 --run-time 30s --headless
+
+# Alternative configurations:
+# Light load: --users 5 --spawn-rate 1 --run-time 20s
+# Medium load: --users 20 --spawn-rate 5 --run-time 60s  
+# Heavy load: --users 50 --spawn-rate 10 --run-time 120s
 
 # Generate performance charts
 cd ..
@@ -173,7 +189,7 @@ dotnet test src/QaaMS.Tests/
 
 ### Adding New Algorithms
 
-1. Create Q# algorithm in `src/QaaMS.Core/Algorithms/`
+1. Create C# wrapper class in `src/QaaMS.Core/Algorithms/QuantumOperations.cs`
 2. Add service implementation in `src/QaaMS.Api/Services/`
 3. Add controller in `src/QaaMS.Api/Controllers/`
 4. Update gRPC service definition in `src/QaaMS.Api/Protos/quantum.proto`

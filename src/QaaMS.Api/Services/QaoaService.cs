@@ -29,13 +29,12 @@ public class QaoaService : IQuantumService
                 RequestId = request.RequestId,
                 Success = false,
                 ErrorMessage = string.Join("; ", validation.Errors),
-                Backend = _backend.Name,
                 Shots = request.Shots
             };
         }
         
-        // Execute on backend
-        return await _backend.ExecuteAsync(request);
+        // Execute on backend using new method
+        return await _backend.ExecuteQAOAAsync(request);
     }
     
     public ValidationResult ValidateRequest(QuantumRequest request)
@@ -46,11 +45,6 @@ public class QaoaService : IQuantumService
             request.AlgorithmType.ToLower() != "qaoa")
         {
             result.Errors.Add("Algorithm type must be 'qaoa'");
-        }
-        
-        if (!_backend.SupportsAlgorithm("qaoa"))
-        {
-            result.Errors.Add("Backend does not support QAOA algorithm");
         }
         
         // Validate parameters
@@ -141,7 +135,7 @@ public class QaoaService : IQuantumService
                     Description = "Problem instance as array of constraints or weights"
                 }
             },
-            SupportedBackends = new List<string> { "QSharpSimulator", "AzureQuantum", "Qiskit" }
+            SupportedBackends = new List<string> { "QSharpSimulator" }
         };
     }
 }

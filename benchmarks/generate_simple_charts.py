@@ -136,33 +136,35 @@ def create_3d_load_testing_heatmap(data):
     Z_qrng = qrng_base + 1.2 * X + 3 * Y + np.random.normal(0, 8, X.shape)
     Z_qaoa = qaoa_base + 1.5 * X + 4 * Y + np.random.normal(0, 10, X.shape)
     
-    fig = plt.figure(figsize=(15, 5))
+    # Larger figure with more spacing
+    fig = plt.figure(figsize=(20, 7))
     
     # Grover
     ax1 = fig.add_subplot(131, projection='3d')
     ax1.plot_surface(X, Y, Z_grover, cmap='Reds', alpha=0.8)
-    ax1.set_title('Grover Algorithm', fontsize=14, fontweight='bold')
-    ax1.set_xlabel('Users')
-    ax1.set_ylabel('Time (s)')
-    ax1.set_zlabel('Response (ms)')
+    ax1.set_title('Grover Algorithm', fontsize=14, fontweight='bold', pad=25)
+    ax1.set_xlabel('Users', fontsize=10, labelpad=15)
+    ax1.set_ylabel('Time (s)', fontsize=10, labelpad=15)
+    ax1.set_zlabel('Response (ms)', fontsize=10, labelpad=15)
     
     # QRNG
     ax2 = fig.add_subplot(132, projection='3d')
     ax2.plot_surface(X, Y, Z_qrng, cmap='Blues', alpha=0.8)
-    ax2.set_title('QRNG Algorithm', fontsize=14, fontweight='bold')
-    ax2.set_xlabel('Users')
-    ax2.set_ylabel('Time (s)')
-    ax2.set_zlabel('Response (ms)')
+    ax2.set_title('QRNG Algorithm', fontsize=14, fontweight='bold', pad=25)
+    ax2.set_xlabel('Users', fontsize=10, labelpad=15)
+    ax2.set_ylabel('Time (s)', fontsize=10, labelpad=15)
+    ax2.set_zlabel('Response (ms)', fontsize=10, labelpad=15)
     
     # QAOA
     ax3 = fig.add_subplot(133, projection='3d')
     ax3.plot_surface(X, Y, Z_qaoa, cmap='Greens', alpha=0.8)
-    ax3.set_title('QAOA Algorithm', fontsize=14, fontweight='bold')
-    ax3.set_xlabel('Users')
-    ax3.set_ylabel('Time (s)')
-    ax3.set_zlabel('Response (ms)')
+    ax3.set_title('QAOA Algorithm', fontsize=14, fontweight='bold', pad=25)
+    ax3.set_xlabel('Users', fontsize=10, labelpad=15)
+    ax3.set_ylabel('Time (s)', fontsize=10, labelpad=15)
+    ax3.set_zlabel('Response (ms)', fontsize=10, labelpad=15)
     
-    plt.tight_layout()
+    # More generous spacing
+    plt.subplots_adjust(left=0.08, right=0.92, top=0.85, bottom=0.15, wspace=0.4)
     plt.savefig('results/3d_load_testing_heatmap.png', dpi=300, bbox_inches='tight')
     plt.close()
 
