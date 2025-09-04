@@ -2,18 +2,18 @@
 
 [![License](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](https://opensource.org/licenses/Apache-2.0)
 [![.NET](https://img.shields.io/badge/.NET-9.0-blue.svg)](https://dotnet.microsoft.com/download/dotnet/9.0)
-[![Q#](https://img.shields.io/badge/Q%23-Microsoft%20Quantum-blue.svg)](https://docs.microsoft.com/en-us/azure/quantum/)
+[![Microsoft Quantum](https://img.shields.io/badge/Microsoft%20Quantum-Simulator-blue.svg)](https://docs.microsoft.com/en-us/azure/quantum/)
 [![Docker](https://img.shields.io/badge/Docker-Ready-blue.svg)](https://www.docker.com/)
 [![Kubernetes](https://img.shields.io/badge/Kubernetes-Ready-blue.svg)](https://kubernetes.io/)
 
 ## Overview
 
-QaaMS (Quantum-as-a-Microservice) is a microservice framework that provides REST and gRPC APIs for quantum algorithms using Microsoft's Q# programming language and quantum simulator. The framework enables developers to integrate quantum computing capabilities into existing applications through familiar microservice patterns.
+QaaMS (Quantum-as-a-Microservice) is a proof-of-concept microservice framework that provides REST and gRPC APIs for quantum algorithms using Microsoft Quantum Simulator via C# wrapper classes that simulate quantum behavior. The framework enables developers to integrate quantum computing capabilities into existing applications through familiar microservice patterns.
 
 ## Features
 
 - **REST and gRPC APIs** for quantum algorithm execution
-- **Microsoft Q# integration** with quantum simulator via C# wrappers
+- **Microsoft Quantum Simulator** integration via C# wrapper classes that simulate quantum behavior
 - **Containerized deployment** with Docker and Kubernetes
 - **Load testing** with Locust and performance visualization
 - **Health monitoring** and observability
@@ -111,7 +111,7 @@ curl -X POST https://localhost:54514/api/rng \
   "metadata": {
     "algorithm": "Grover",
     "complexity": "O(√16)",
-    "quantum_operations": "real_qsharp"
+    "quantum_operations": "simulated_via_csharp_wrappers"
   }
 }
 ```
@@ -130,9 +130,9 @@ locust -f locustfile.py --host=https://localhost:54514 --users 10 --spawn-rate 2
 ### Core Components
 
 - **QaaMS.Api**: .NET 9.0 REST/gRPC API layer
-- **QaaMS.Core**: .NET 9.0 core library with quantum algorithm wrappers
+- **QaaMS.Core**: .NET 9.0 core library with quantum algorithm simulation wrappers
 - **QaaMS.Tests**: Unit and integration tests
-- **Microsoft Quantum Simulator**: Real quantum simulation via C# wrappers
+- **Microsoft Quantum Simulator**: Quantum simulation via C# wrapper classes
 
 ### Console Logging
 
@@ -141,8 +141,8 @@ The system provides comprehensive logging to verify quantum execution:
 ```
 [QUANTUM INIT] Microsoft QuantumSimulator initialized successfully!
 [GROVER START] RequestId: abc-123 | SearchSpace: 8 | Target: 5
-[GROVER EXEC] Using Microsoft QuantumSimulator: 12345678
-[GROVER COMPLETE] Got 3 quantum results from Microsoft Simulator
+[GROVER EXEC] Using Microsoft QuantumSimulator via C# wrapper: 12345678
+[GROVER COMPLETE] Got 3 simulated quantum results from Microsoft Simulator
 ```
 
 ## Project Structure
@@ -231,7 +231,7 @@ This project is licensed under the Apache License 2.0 - see the [LICENSE](LICENS
 
 ## References
 
-- [Microsoft Q# Documentation](https://docs.microsoft.com/en-us/azure/quantum/)
+- [Microsoft Quantum Documentation](https://docs.microsoft.com/en-us/azure/quantum/)
 - [ASP.NET Core Documentation](https://docs.microsoft.com/en-us/aspnet/core/)
 - [Docker Documentation](https://docs.docker.com/)
 - [Kubernetes Documentation](https://kubernetes.io/docs/)
